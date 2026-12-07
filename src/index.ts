@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 import { commands } from './commands';
 import { config } from './config';
+import { handleControl, isControlId } from './music/controls';
 import { isMarked } from './marks';
 import { proutPayload } from './prout';
 import { registerCommands } from './registerCommands';
@@ -44,6 +45,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await owner?.handleSelect?.(interaction);
     } catch (error) {
       console.error(`Select menu failed for ${interaction.customId}:`, error);
+    }
+    return;
+  }
+
+  if (interaction.isButton()) {
+    if (!isControlId(interaction.customId)) return;
+    try {
+      await handleControl(interaction);
+    } catch (error) {
+      console.error(`Button failed for ${interaction.customId}:`, error);
     }
     return;
   }

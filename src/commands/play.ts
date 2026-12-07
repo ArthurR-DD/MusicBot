@@ -6,6 +6,7 @@ import {
   MessageFlags,
   SlashCommandBuilder,
 } from 'discord.js';
+import { controlRow } from '../music/controls';
 import { recordPlay } from '../music/history';
 import { findTrack, searchLibrary } from '../music/library';
 import { ensureQueue } from '../music/manager';
@@ -152,13 +153,18 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
       console.error('Could not record play:', error),
     );
 
-    await interaction.editReply({ embeds: [remoteEmbed(track, heading, position)] });
+    await interaction.editReply({
+      embeds: [remoteEmbed(track, heading, position)],
+      components: position === 0 ? [controlRow()] : [],
+    });
     return;
   }
 
-  await interaction.editReply(
-    position === 0
-      ? `▶️ Now playing: **${track.title}**`
-      : `➕ Queued **${track.title}** — position ${position}.`,
-  );
+  await interaction.editReply({
+    content:
+      position === 0
+        ? `▶️ Now playing: **${track.title}**`
+        : `➕ Queued **${track.title}** — position ${position}.`,
+    components: position === 0 ? [controlRow()] : [],
+  });
 }

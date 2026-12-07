@@ -71,6 +71,10 @@ export class GuildQueue {
     return true;
   }
 
+  get isPaused(): boolean {
+    return this.player.state.status === AudioPlayerStatus.Paused;
+  }
+
   pause(): boolean {
     return this.player.pause(true);
   }
