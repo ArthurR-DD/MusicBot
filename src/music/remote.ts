@@ -128,6 +128,9 @@ export function createRemoteStream(url: string): Readable {
       quiet: true,
       noWarnings: true,
       noPlaylist: true,
+      // Fail instead of hanging forever on a stalled connection.
+      socketTimeout: 15,
+      retries: 3,
       ...commonFlags,
     },
     { stdio: ['ignore', 'pipe', 'pipe'] },
@@ -142,6 +145,14 @@ export function createRemoteStream(url: string): Readable {
     console.error(`[yt-dlp] ${chunk.toString().trim()}`);
   });
   subprocess.catch(() => undefined);
+
+  // Don't leak yt-dlp when the track is skipped, stopped or fails: once the
+  // stream is torn down nobody reads its output any more.
+  const kill = () => {
+    if (subprocess.exitCode === null && !subprocess.killed) subprocess.kill('SIGKILL');
+  };
+  subprocess.stdout.on('close', kill);
+  subprocess.stdout.on('error', kill);
 
   return subprocess.stdout;
 }

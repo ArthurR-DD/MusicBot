@@ -1,6 +1,7 @@
 import {
   AudioPlayer,
   AudioPlayerStatus,
+  type AudioResource,
   createAudioPlayer,
   createAudioResource,
   entersState,
@@ -16,6 +17,8 @@ import { createRemoteStream } from './remote';
 import type { Track } from './track';
 
 const EMPTY_LEAVE_DELAY = 30_000;
+/** A track that hasn't produced audio by then is stuck (e.g. yt-dlp hung); skip it. */
+const START_TIMEOUT = 45_000;
 
 /**
  * Per-guild playback state: one voice connection, one audio player, and a FIFO
@@ -161,10 +164,24 @@ export class GuildQueue {
         next.source === 'file' ? createReadStream(next.path) : createRemoteStream(next.url);
       const resource = createAudioResource(stream, { inputType: StreamType.Arbitrary });
       this.player.play(resource);
+      void this.watchStart(resource, next);
     } catch (error) {
       console.error(`Failed to play "${next.title}" in guild ${this.guildId}:`, error);
       this.current = undefined;
       void this.processQueue();
+    }
+  }
+
+  /** Skip the track if it never starts playing, instead of buffering forever. */
+  private async watchStart(resource: AudioResource, track: Track): Promise<void> {
+    try {
+      await entersState(this.player, AudioPlayerStatus.Playing, START_TIMEOUT);
+    } catch {
+      // Only act if this resource is still the active one.
+      if (this.destroyed || this.player.state.status === AudioPlayerStatus.Idle) return;
+      if ('resource' in this.player.state && this.player.state.resource !== resource) return;
+      console.error(`"${track.title}" did not start within ${START_TIMEOUT / 1000}s; skipping.`);
+      this.player.stop(true); // Idle handler advances the queue.
     }
   }
 
